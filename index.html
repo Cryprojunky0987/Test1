@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FAA Full-Spectrum NAS Routing & Deterministic Timing Simulation</title>
+<style>
+  :root {
+    --bg: #070d19;
+    --panel: #0f172a;
+    --panel-alt: #162033;
+    --border: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --surv: #38bdf8;
+    --sat: #34d399;
+    --wx: #818cf8;
+    --voice: #f472b6;
+    --rmms: #fbbf24;
+    --cmd: #f87171;
+    --fpga: #a855f7;
+    --wan: #10b981;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 14px;
+  }
+  .topbar {
+    width: 100%;
+    max-width: 1460px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 10px;
+  }
+  .title-group h1 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  .title-group p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    padding: 7px 13px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  button:hover { background: #1d4ed8; }
+  button:active { transform: scale(0.98); }
+  button.secondary { background: #334155; }
+  button.secondary:hover { background: #475569; }
+  button.fault { background: #dc2626; }
+  button.fault:hover { background: #b91c1c; }
+  button.purple { background: #7e22ce; }
+  button.purple:hover { background: #6b21a8; }
+  button.emerald { background: #059669; }
+  button.emerald:hover { background: #047857; }
+  .speed-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  input[type="range"] {
+    width: 75px;
+    accent-color: #38bdf8;
+    cursor: pointer;
+  }
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 1460px;
+  }
+  canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    cursor: pointer;
+  }
+  .legend-bar {
+    width: 100%;
+    max-width: 1460px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 8px 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .bottom-grid {
+    width: 100%;
+    max-width: 1460px;
+    display: grid;
+    grid-template-columns: 1.1fr 1.4fr;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  @media (max-width: 960px) {
+    .bottom-grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .card h3 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .inspector-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .inspector-sub {
+    font-size: 12px;
+    color: #38bdf8;
+    margin-bottom: 8px;
+    font-family: monospace;
+  }
+  .inspector-list {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #cbd5e1;
+  }
+  .log-console {
+    height: 138px;
+    overflow-y: auto;
+    background: #060a14;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    line-height: 1.5;
+  }
+  .log-line { margin-bottom: 3px; }
+  .log-ts { color: #64748b; }
+  .log-info { color: #38bdf8; }
+  .log-warn { color: #fbbf24; }
+  .log-crit { color: #f87171; font-weight: 700; }
+  .log-ok { color: #34d399; }
+
+  /* Modal Styles */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.82);
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 960px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 18px 20px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.85);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .modal-header h2 {
+    margin: 0;
+    font-size: 16px;
+    color: #f8fafc;
+  }
+  .pkt-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 780px) {
+    .pkt-compare { grid-template-columns: 1fr; }
+  }
+  .pkt-col {
+    background: #090f1d;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .pkt-col h4 {
+    margin: 0 0 8px;
+    font-size: 13px;
+    color: #38bdf8;
+  }
+  .pkt-col.asterix h4 { color: #a855f7; }
+  .field-row {
+    padding: 7px 9px;
+    border: 1px solid #1e293b;
+    border-radius: 6px;
+    margin-bottom: 7px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    font-size: 12px;
+  }
+  .field-row:hover, .field-row.active {
+    border-color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+  }
+  .field-top {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+    margin-bottom: 3px;
+  }
+  .field-bits {
+    font-family: monospace;
+    font-size: 11px;
+    color: #fbbf24;
+  }
+  .field-val {
+    font-family: monospace;
+    font-size: 11.5px;
+    color: #94a3b8;
+  }
+  .fpga-strip {
+    margin-top: 12px;
+    background: rgba(168, 85, 247, 0.1);
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: #e9d5ff;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title-group">
+    <h1>FAA Full-Spectrum NAS Routing &amp; Deterministic Timing Simulation</h1>
+    <p>Sensors &amp; Telecom Towers &rarr; Sunhillo RICI (FPGA 1.5&ndash;2.0 ms) &rarr; FTI / FENS Backbone &rarr; ATCT, TRACON, ARTCC &amp; Service Center OCC</p>
+  </div>
+  <div class="controls">
+    <button id="playPauseBtn">Pause</button>
+    <button id="restartBtn" class="secondary">Restart</button>
+    <button id="wanToggleBtn" class="emerald">Transport: Legacy FTI (15&ndash;45 ms)</button>
+    <button id="satToggleBtn" class="secondary">Backhaul: Terrestrial Fiber</button>
+    <button id="faultBtn" class="fault">Simulate Ch A VSWR Fault</button>
+    <button id="inspectPktBtn" class="purple">Inspect CD-2 vs ASTERIX Bytes</button>
+    <div class="speed-box">
+      <span>Speed</span>
+      <input id="speedSlider" type="range" min="0.2" max="2.5" step="0.1" value="1.0">
+      <span id="speedVal">1.0x</span>
+    </div>
+  </div>
+</div>
+
+<div class="canvas-wrap">
+  <canvas id="scene"></canvas>
+</div>
+
+<div class="legend-bar">
+  <div class="legend-items">
+    <span class="legend-item"><span class="dot" style="background:#38bdf8;"></span>Surveillance (CD-2 &rarr; ASTERIX CAT 048)</span>
+    <span class="legend-item"><span class="dot" style="background:#34d399;"></span>SAT / GPS / ADS-B (1PPS PTPv2 &amp; CAT 021)</span>
+    <span class="legend-item"><span class="dot" style="background:#818cf8;"></span>Aviation Weather (TDWR 60s / LLWAS 10s / ASOS)</span>
+    <span class="legend-item"><span class="dot" style="background:#f472b6;"></span>Air-Ground Voice (RTR/RCAG/BUEC &rarr; ED-137 VoIP &le;130 ms)</span>
+    <span class="legend-item"><span class="dot" style="background:#fbbf24;"></span>RMMS Telemetry (SAI/790 &rarr; CMHP)</span>
+    <span class="legend-item"><span class="dot" style="background:#f87171;"></span>OCC Reverse Control (Ch A/B Failover Reset)</span>
+  </div>
+  <div style="color:#94a3b8;font-family:monospace;font-size:11.5px;">Click any node for timing/specs &bull; Click any moving CD-2/ASTERIX packet to inspect bits</div>
+</div>
+
+<div class="bottom-grid">
+  <div class="card">
+    <h3><span>Subsystem &amp; Timing Inspector</span><span id="selBadge" style="color:#38bdf8;font-family:monospace;">ACTIVE NODE</span></h3>
+    <div class="inspector-title" id="inspTitle">2. Sunhillo RICI 5000 / 6000 (FPGA Gateway)</div>
+    <div class="inspector-sub" id="inspSub">Deterministic Conversion Latency: ~1.5&ndash;2.0 ms | GNSS Sync: &lt;100 ns (PTPv2)</div>
+    <ul class="inspector-list" id="inspList">
+      <li><strong>Synchronous Serial Recovery:</strong> DPLL locks onto RS-232/RS-422 radar clock and 13-bit CD-2 framing without OS jitter.</li>
+      <li><strong>Protocol Translation:</strong> Converts legacy FAA CD-2 serial words into EUROCONTROL ASTERIX CAT 048 UDP/IP multicast in ~1.5&ndash;2.0 ms.</li>
+      <li><strong>GNSS / Holdover Clocking:</strong> Uses GPS 1PPS + IEEE 1588 PTPv2 (&lt;100 ns). Without GPS sync, unsynced NTP drift can reach ~150 ms.</li>
+      <li><strong>Plane Segregation:</strong> Separates operational surveillance/voice multicast from RMMS SAI/790 &rarr; CMHP maintenance telemetry.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3><span>Live RMLS / FPGA / Network Telemetry Log</span><span id="latencySummary" style="color:#34d399;font-family:monospace;">E2E ATCT: ~24 ms | TRACON: ~36 ms | ARTCC: ~48 ms</span></h3>
+    <div class="log-console" id="logConsole"></div>
+  </div>
+</div>
+
+<!-- Packet Byte/Bit Inspector Modal -->
+<div class="modal-backdrop" id="pktModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Packet-Level Byte / Bit Inspector: FAA Serial CD-2 &rarr; ASTERIX CAT 048</h2>
+      <div style="display:flex;gap:8px;">
+        <button id="newSampleBtn" class="emerald">Sample New Radar Return</button>
+        <button id="closeModalBtn" class="secondary">Close</button>
+      </div>
+    </div>
+    <div class="pkt-compare">
+      <div class="pkt-col">
+        <h4>Input: Legacy FAA CD-2 (13-Bit Synchronous Serial Words)</h4>
+        <div id="cd2Fields"></div>
+      </div>
+      <div class="pkt-col asterix">
+        <h4>Output: EUROCONTROL ASTERIX CAT 048 (UDP/IP Multicast)</h4>
+        <div id="astFields"></div>
+      </div>
+    </div>
+    <div class="fpga-strip" id="fpgaExplain">
+      <strong>Sunhillo RICI FPGA Hardware Pipeline (~1.75 ms total):</strong> Bit/Clock Recovery (0.20 ms) &rarr; 13-Bit CD-2 Deserializer &amp; Parity Check (0.35 ms) &rarr; Polar &rho;/&theta; &amp; Mode-C Scaling (0.45 ms) &rarr; GPS 1PPS / PTPv2 Time-of-Day Stamp (0.15 ms) &rarr; ASTERIX CAT 048 FSPEC Packing &amp; FIPS 140-3 UDP Encapsulation (0.60 ms).
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+
+const LOGICAL_W = 1460;
+const LOGICAL_H = 820;
+
+function setupCanvasDPI() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = LOGICAL_W * dpr;
+  canvas.height = LOGICAL_H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+setupCanvasDPI();
+window.addEventListener('resize', setupCanvasDPI);
+
+let playing = true;
+let frame = 0;
+let speedMult = 1.0;
+let isFENS = false;
+let isSatBackhaul = false;
+let faultState = 'NORMAL'; // NORMAL | FAULT_ACTIVE | RECOVERING
+let faultTimer = 0;
+let activeChannel = 'CH A';
+let packetPositions = [];
+
+const logConsole = document.getElementById('logConsole');
+function addLog(msg, level = 'info') {
+  const now = new Date();
+  const ts = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-ts">[${ts}]</span> <span class="log-${level}">${msg}</span>`;
+  logConsole.appendChild(div);
+  if (logConsole.children.length > 60) logConsole.removeChild(logConsole.firstChild);
+  logConsole.scrollTop = logConsole.scrollHeight;
+}
+
+addLog('System initialized: Sunhillo RICI-6000 FPGA locked to GPS 1PPS / PTPv2 (<100 ns).', 'ok');
+addLog('Surveillance plane active on CH A (CD-2 -> ASTERIX CAT 048); RMMS polling SAI/790 -> CMHP.', 'info');
+
+document.getElementById('playPauseBtn').onclick = () => {
+  playing = !playing;
+  document.getElementById('playPauseBtn').textContent = playing ? 'Pause' : 'Play';
+};
+
+document.getElementById('restartBtn').onclick = () => {
+  frame = 0;
+  faultState = 'NORMAL';
+  faultTimer = 0;
+  activeChannel = 'CH A';
+  addLog('Simulation timeline reset to t=0.000 s.', 'info');
+};
+
+document.getElementById('speedSlider').oninput = (e) => {
+  speedMult = parseFloat(e.target.value);
+  document.getElementById('speedVal').textContent = speedMult.toFixed(1) + 'x';
+};
+
+document.getElementById('wanToggleBtn').onclick = (e) => {
+  isFENS = !isFENS;
+  e.target.textContent = isFENS ? 'Transport: FENS Next-Gen IP (8–22 ms)' : 'Transport: Legacy FTI (15–45 ms)';
+  e.target.className = isFENS ? 'purple' : 'emerald';
+  updateLatencyBanner();
+  addLog(isFENS
+    ? 'Switched WAN backbone to FENS Next-Gen IP (8–22 ms one-way, <5 ms jitter, native IPv6/MPLS).'
+    : 'Switched WAN backbone to Legacy FTI (15–45 ms one-way TDM/IP serial-emulated transport).', 'info');
+};
+
+document.getElementById('satToggleBtn').onclick = (e) => {
+  isSatBackhaul = !isSatBackhaul;
+  e.target.textContent = isSatBackhaul ? 'Backhaul: GEO SATCOM (~550 ms)' : 'Backhaul: Terrestrial Fiber';
+  e.target.className = isSatBackhaul ? 'fault' : 'secondary';
+  updateLatencyBanner();
+  addLog(isSatBackhaul
+    ? 'WARNING: Remote site routed over GEO SATCOM (~550 ms one-way propagation delay; ATCT/TRACON budget exceeded).'
+    : 'Restored terrestrial fiber/microwave backhaul (low-latency deterministic transit).', isSatBackhaul ? 'warn' : 'ok');
+};
+
+document.getElementById('faultBtn').onclick = () => {
+  if (faultState !== 'NORMAL') return;
+  faultState = 'FAULT_ACTIVE';
+  faultTimer = 0;
+  addLog('ALARM: Radar CH A SSPA High VSWR detected! CD-2 stream halted; SAI/790 critical trap queued.', 'crit');
+};
+
+function updateLatencyBanner() {
+  const wanBase = isSatBackhaul ? 550 : (isFENS ? 14 : 30);
+  const atctMs = (1.8 + wanBase * 0.6).toFixed(0);
+  const traconMs = (1.8 + wanBase * 0.9).toFixed(0);
+  const artccMs = (1.8 + wanBase * 1.3).toFixed(0);
+  const el = document.getElementById('latencySummary');
+  el.textContent = `E2E Transit — ATCT: ~${atctMs} ms | TRACON: ~${traconMs} ms | ARTCC: ~${artccMs} ms`;
+  el.style.color = isSatBackhaul ? '#f87171' : '#34d399';
+}
+updateLatencyBanner();
+
+// Node definitions for canvas rendering & click inspection
+const nodes = [
+  {
+    id: 'radar', x: 24, y: 88, w: 265, h: 156,
+    title: '1A. Surveillance Radar', subtitle: 'ASR-9/11 (4.8s) | CARSR (12.0s) | MSSR', accent: '#38bdf8',
+    lines: [
+      '• Scan: 4.8s Terminal / 12.0s En-Route',
+      '• Monopulse Mode S Selective Interr.',
+      '• Out: Sync Serial CD-2 (RS-232/422)',
+      '• Target Budget: <150ms ATCT / <500ms TRACON'
+    ],
+    specs: {
+      sub: 'Mechanical Scan: 4.8 s (ASR) / 12.0 s (CARSR) | Interface: RS-232 / RS-422 Sync Serial',
+      bullets: [
+        '<strong>Scan Interval vs. Wire Latency:</strong> Antenna rotation takes 4.8 s (terminal ASR-9/11) or 12.0 s (long-range CARSR), while wire delivery from plot extraction to display must stay under 150 ms (ATCT) and 500 ms (TRACON).',
+        '<strong>Data Format:</strong> Outputs 13-bit synchronous serial FAA Common Digitizer-2 (CD-2) messages containing slant range (1/16 NM), azimuth (4096 ACP), Mode 3/A, and Mode C.',
+        '<strong>Redundancy:</strong> Dual-redundant Channel A / Channel B radar processors with automatic or OCC-commanded failover.'
+      ]
+    }
+  },
+  {
+    id: 'satgps', x: 24, y: 256, w: 265, h: 126,
+    title: '1B. Satellite / GPS & ADS-B', subtitle: 'WAAS GEO | GNSS 1PPS | 1090ES / UAT', accent: '#34d399',
+    lines: [
+      '• GPS 1PPS / PTPv2: <100 ns Accuracy',
+      '• Unsynced NTP Drift: up to ~150 ms',
+      '• ADS-B Out: ASTERIX CAT 021 (1 Hz)'
+    ],
+    specs: {
+      sub: 'Timing Precision: <100 ns (GPS 1PPS / IEEE 1588 PTPv2) | ADS-B Update: 1.0 s',
+      bullets: [
+        '<strong>Primary Timing Reference:</strong> GNSS receivers provide 1PPS and Stratum-1 PTPv2 timestamps (<100 ns) to RICI gateways and radar digitizers.',
+        '<strong>Holdover & Drift Warning:</strong> Loss of GNSS lock falling back to unsynced NTP can introduce up to ~150 ms of timestamp error, degrading multi-sensor fusion.',
+        '<strong>ADS-B & WAAS:</strong> SBS ground stations stream ASTERIX CAT 021 position reports alongside WAAS geostationary integrity corrections.'
+      ]
+    }
+  },
+  {
+    id: 'weather', x: 24, y: 394, w: 265, h: 126,
+    title: '1C. Aviation Weather Sensors', subtitle: 'TDWR | LLWAS | ASOS / AWOS', accent: '#818cf8',
+    lines: [
+      '• LLWAS Wind Shear Alert: 10 s Cadence',
+      '• TDWR Microburst Scan: 60 s Sweep',
+      '• ASOS/AWOS METAR: 1-Min Surface Obs'
+    ],
+    specs: {
+      sub: 'LLWAS Update: 10 s | TDWR Hazardous Scan: 60 s | ASOS: 60 s',
+      bullets: [
+        '<strong>LLWAS:</strong> Low-Level Wind Shear Alert System polls runway anemometers every 10 seconds for rapid gust-front detection.',
+        '<strong>TDWR:</strong> Terminal Doppler Weather Radar executes 60-second low-altitude microburst/wind-shear scans routed to ATCT and TRACON.',
+        '<strong>ASOS / AWOS:</strong> Automated surface observing systems transmit barometric altimeter, visibility, and ceiling packets every minute.'
+      ]
+    }
+  },
+  {
+    id: 'voice', x: 24, y: 532, w: 265, h: 126,
+    title: '1D. Air-Ground Voice Towers', subtitle: 'VHF/UHF RTR | RCAG | BUEC', accent: '#f472b6',
+    lines: [
+      '• EUROCAE ED-137 VoIP (20 ms RTP)',
+      '• One-Way Mouth-to-Ear: <= 130 ms',
+      '• PTT Keying & Squelch Signaling'
+    ],
+    specs: {
+      sub: 'Standard: EUROCAE ED-137B/C | Frame Size: 20 ms RTP | E2E Budget: <= 130 ms',
+      bullets: [
+        '<strong>Deterministic Voice Budget:</strong> EUROCAE ED-137 enforces <= 130 ms one-way mouth-to-ear latency using 20 ms G.711 RTP packets and SIP session control.',
+        '<strong>Facility Mapping:</strong> Remote Transmitter/Receiver (RTR) sites serve ATCT/TRACON; Remote Center Air-Ground (RCAG) and BUEC serve ARTCC.',
+        '<strong>In-Band PTT Signaling:</strong> RTP header extensions carry Push-To-Talk (PTT) keying and Best Signal Selection (BSS) quality metrics.'
+      ]
+    }
+  },
+  {
+    id: 'rmms', x: 24, y: 670, w: 265, h: 126,
+    title: '1E. Local RMS & Shelter BITE', subtitle: 'Site Health, HVAC, UPS & Gen', accent: '#fbbf24',
+    lines: [
+      '• VSWR / SSPA Temp / Prime Power',
+      '• Out: Legacy SAI / 790 HDLC Serial',
+      '• In: Remote Ch A/B Reset Command'
+    ],
+    specs: {
+      sub: 'Telemetry Protocol: FAA SAI / 790 Serial -> CMHP IP | Control: Ch A/B Failover',
+      bullets: [
+        '<strong>Continuous BITE Monitoring:</strong> Aggregates radar waveguide VSWR, transmitter power, shelter temperature, UPS battery, and diesel generator status.',
+        '<strong>Maintenance Plane Separation:</strong> Feeds serial SAI/790 telemetry into the RICI gateway for translation to Common Maintenance Host Protocol (CMHP).',
+        '<strong>Remote Recovery:</strong> Executes OCC-issued channel switchover and processor reset commands.'
+      ]
+    }
+  },
+  {
+    id: 'rici', x: 365, y: 120, w: 235, h: 630,
+    title: '2. Sunhillo RICI', subtitle: 'RICI 5000/6000 FPGA Gateway', accent: '#a855f7',
+    lines: [
+      'FPGA Hardware Pipeline:',
+      '• Bit/Clock Recovery: 0.20 ms',
+      '• CD-2 -> ASTERIX 048: ~1.5-2.0 ms',
+      '• GNSS 1PPS / PTPv2 (<100 ns)',
+      '',
+      'Multi-Protocol Mediation:',
+      '• SAI/790 Serial -> CMHP IP',
+      '• ED-137 VoIP & Weather Mux',
+      '• FIPS 140-3 Encrypted Output',
+      '',
+      'Deterministic Execution:',
+      '• Zero OS Scheduling Jitter',
+      '• Dual-NIC Failover (<10 ms)'
+    ],
+    specs: {
+      sub: 'Deterministic Conversion Latency: ~1.5–2.0 ms | GNSS Sync: <100 ns (PTPv2)',
+      bullets: [
+        '<strong>Synchronous Serial Recovery:</strong> DPLL locks onto RS-232/RS-422 radar clock and 13-bit CD-2 framing without OS jitter.',
+        '<strong>Protocol Translation:</strong> Converts legacy FAA CD-2 serial words into EUROCONTROL ASTERIX CAT 048 UDP/IP multicast in ~1.5–2.0 ms.',
+        '<strong>GNSS / Holdover Clocking:</strong> Uses GPS 1PPS + IEEE 1588 PTPv2 (<100 ns). Without GPS sync, unsynced NTP drift can reach ~150 ms.',
+        '<strong>Plane Segregation:</strong> Separates operational surveillance/voice multicast from RMMS SAI/790 -> CMHP maintenance telemetry.'
+      ]
+    }
+  },
+  {
+    id: 'wan', x: 675, y: 160, w: 255, h: 550,
+    title: '3. FTI / FENS Backbone', subtitle: 'On-Site SDP & NAS WAN Core', accent: '#10b981',
+    lines: [
+      'Service Delivery Point (SDP):',
+      '• NSA Type-1 / FIPS 140-3 Crypto',
+      '• Strict QoS Plane Segregation',
+      '',
+      'Transit Benchmarks (1-Way):',
+      '• Legacy FTI: 15-45 ms (TDM/IP)',
+      '• FENS IP: 8-22 ms (<5 ms Jitter)',
+      '• GEO SATCOM: ~550 ms Delay',
+      '',
+      'Physical Diversity:',
+      '• Fiber + Microwave + Carrier'
+    ],
+    specs: {
+      sub: 'Legacy FTI: 15–45 ms | FENS Next-Gen IP: 8–22 ms (<5 ms jitter) | GEO SAT: ~550 ms',
+      bullets: [
+        '<strong>Service Delivery Point (SDP):</strong> Demarcation router at each radar/tower and ATC facility enforcing strict QoS queues for Voice (EF), Surveillance (AF41), and RMMS (AF21).',
+        '<strong>FTI vs. FENS Modernization:</strong> FENS replaces legacy TDM/serial-emulated circuits with native dual-stack IPv6/MPLS transport, cutting latency to 8–22 ms with <5 ms jitter.',
+        '<strong>SATCOM Caveat:</strong> Remote sites relying on geostationary satellite backhaul incur ~550 ms one-way propagation delay, unsuitable for terminal radar control.'
+      ]
+    }
+  },
+  {
+    id: 'atct', x: 1020, y: 78, w: 415, h: 162,
+    title: '4A. ATCT (Airport Traffic Control Tower)', subtitle: 'Surface, Runway & Immediate Vicinity (0–5 NM)', accent: '#38bdf8',
+    lines: [
+      '• STARS Tower Display Workstation (TDW) & ASDE-X',
+      '• Surveillance Budget: <150 ms End-to-End',
+      '• Local VHF RTR Voice (<=130 ms) + LLWAS (10s) / ASOS'
+    ],
+    specs: {
+      sub: 'Domain: Surface & 0–5 NM Pattern | E2E Surveillance Budget: <150 ms',
+      bullets: [
+        '<strong>Local Tower Displays:</strong> Receives ASR-9/11 and ASDE-X surface movement feeds on STARS TDW within a strict <150 ms latency budget.',
+        '<strong>Critical Weather Alerts:</strong> Direct 10-second LLWAS wind shear and 1-minute ASOS altimeter readouts support takeoff and landing clearances.',
+        '<strong>Local RTR Voice:</strong> Uses on-airport VHF/UHF Remote Transmitter/Receiver (RTR) radios over ED-137 VoIP.'
+      ]
+    }
+  },
+  {
+    id: 'tracon', x: 1020, y: 256, w: 415, h: 166,
+    title: '4B. TRACON (Terminal Radar Approach)', subtitle: 'Arrival / Departure Sequencing (5–50 NM)', accent: '#34d399',
+    lines: [
+      '• STARS Multi-Sensor Fusion (ASR-9/11 + MSSR + ADS-B)',
+      '• Surveillance Budget: <500 ms (3 NM Separation)',
+      '• TDWR 60s Microburst Sweeps + Approach/Dep RTR Voice'
+    ],
+    specs: {
+      sub: 'Domain: 5–50 NM Terminal Airspace | E2E Surveillance Budget: <500 ms',
+      bullets: [
+        '<strong>STARS Tracker Fusion:</strong> Fuses 4.8-second ASR-9/11 primary/secondary returns with 1-second ADS-B CAT 021 reports under a <500 ms delivery budget to support 3 NM separation.',
+        '<strong>TDWR Integration:</strong> Ingests 60-second TDWR microburst and gust-front overlays directly onto approach controller scopes.',
+        '<strong>Terminal Voice:</strong> Connects to distributed RTR sites across the terminal approach corridor.'
+      ]
+    }
+  },
+  {
+    id: 'artcc', x: 1020, y: 438, w: 415, h: 168,
+    title: '4C. ARTCC (En-Route Center)', subtitle: 'High-Altitude Cross-Country Airspace (FL180–FL600)', accent: '#818cf8',
+    lines: [
+      '• ERAM Multi-Radar Mosaic (CARSR 12s + ADS-B + WAAS)',
+      '• Surveillance Budget: <1.0–1.5 s (5 NM En-Route Sep.)',
+      '• Long-Range RCAG & BUEC Air-Ground Voice Circuits'
+    ],
+    specs: {
+      sub: 'Domain: High-Altitude En-Route | E2E Surveillance Budget: <1.0–1.5 s',
+      bullets: [
+        '<strong>ERAM Mosaic Processing:</strong> Combines 12.0-second long-range CARSR/Mode S radars with wide-area ADS-B and WAAS corrections within a <1.0–1.5 s latency budget.',
+        '<strong>Long-Range Voice (RCAG / BUEC):</strong> Routes sector frequencies to remote RCAG sites and Back-Up Emergency Communications (BUEC) transceivers.',
+        '<strong>ARTCC SSC Desk:</strong> Hosts on-site Systems Specialists monitoring local sector equipment.'
+      ]
+    }
+  },
+  {
+    id: 'occ', x: 1020, y: 622, w: 415, h: 174,
+    title: '4D. Service Center OCC & NAS Ops', subtitle: '24/7 Remote Maintenance & Fault Recovery', accent: '#fbbf24',
+    lines: [
+      '• RMLS National Maintenance Logging & CMHP Alarms',
+      '• Monitors Radar VSWR, RICI FPGA Sync & SDP Links',
+      '• Issues Remote Ch A/B Failover & Reset Commands'
+    ],
+    specs: {
+      sub: 'Plane: Maintenance & Control | Protocol: CMHP over Segregated NAS Admin VLAN',
+      bullets: [
+        '<strong>Centralized NAS Oversight:</strong> Service Center Operations Control Centers (OCC) ingest CMHP telemetry into the Remote Monitoring and Logging System (RMLS).',
+        '<strong>Proactive Fault Isolation:</strong> Correlates RICI FPGA clock-sync alarms, radar SSPA VSWR spikes, and FTI/FENS SDP link drops in real time.',
+        '<strong>Command & Control:</strong> Dispatches remote Ch A/B failover and hardware reset commands without waiting for technician site travel.'
+      ]
+    }
+  }
+];
+
+let selectedNode = nodes[5]; // Default RICI
+
+function selectNode(node) {
+  selectedNode = node;
+  document.getElementById('inspTitle').textContent = node.title;
+  document.getElementById('inspSub').textContent = node.specs.sub;
+  document.getElementById('selBadge').textContent = node.id.toUpperCase();
+  const ul = document.getElementById('inspList');
+  ul.innerHTML = node.specs.bullets.map(b => `<li>${b}</li>`).join('');
+}
+
+// Routing paths
+const paths = {
+  surv_atct:  [{x:289,y:155},{x:365,y:155},{x:600,y:190},{x:675,y:210},{x:930,y:210},{x:1020,y:140}],
+  surv_tracon:[{x:289,y:170},{x:365,y:170},{x:600,y:240},{x:675,y:270},{x:930,y:270},{x:1020,y:310}],
+  surv_artcc: [{x:289,y:185},{x:365,y:185},{x:600,y:300},{x:675,y:340},{x:930,y:340},{x:1020,y:485}],
+  sat_multi:  [{x:289,y:318},{x:365,y:318},{x:600,y:360},{x:675,y:395},{x:930,y:395},{x:1020,y:525}],
+  wx_tracon:  [{x:289,y:455},{x:365,y:455},{x:600,y:430},{x:675,y:445},{x:930,y:445},{x:1020,y:355}],
+  voice_atc:  [{x:289,y:595},{x:365,y:595},{x:600,y:530},{x:675,y:520},{x:930,y:520},{x:1020,y:565}],
+  rmms_occ:   [{x:289,y:725},{x:365,y:725},{x:600,y:660},{x:675,y:650},{x:930,y:650},{x:1020,y:685}],
+  cmd_rev:    [{x:1020,y:745},{x:930,y:745},{x:930,y:685},{x:675,y:685},{x:600,y:695},{x:365,y:695},{x:289,y:760}]
+};
+
+function drawRoundedRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawNode(n) {
+  ctx.save();
+  const isSelected = selectedNode && selectedNode.id === n.id;
+  const isFaulted = n.id === 'radar' && faultState === 'FAULT_ACTIVE';
+  const strokeCol = isFaulted ? '#ef4444' : (isSelected ? '#ffffff' : n.accent);
+
+  ctx.fillStyle = isFaulted ? '#2a1218' : '#111b2e';
+  ctx.strokeStyle = strokeCol;
+  ctx.lineWidth = isSelected || isFaulted ? 2.5 : 1.5;
+  drawRoundedRect(n.x, n.y, n.w, n.h, 9);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top accent bar
+  ctx.fillStyle = isFaulted ? '#ef4444' : n.accent;
+  ctx.fillRect(n.x + 1, n.y + 1, n.w - 2, 5);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 13.5px sans-serif';
+  ctx.fillText(n.title, n.x + 12, n.y + 24);
+
+  ctx.fillStyle = isFaulted ? '#fca5a5' : '#94a3b8';
+  ctx.font = '11px sans-serif';
+  ctx.fillText(isFaulted ? 'FAULT: CH A HIGH VSWR DETECTED' : n.subtitle, n.x + 12, n.y + 40);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '11px monospace';
+  n.lines.forEach((line, idx) => {
+    ctx.fillText(line, n.x + 12, n.y + 60 + idx * 17);
+  });
+
+  if (n.id === 'radar') {
+    ctx.fillStyle = isFaulted ? '#ef4444' : '#34d399';
+    ctx.font = 'bold 10.5px monospace';
+    ctx.fillText(`ACTIVE: ${activeChannel}`, n.x + n.w - 92, n.y + 24);
+  }
+  ctx.restore();
+}
+
+function drawWire(pts, color, dashed = false) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.2;
+  if (dashed) ctx.setLineDash([7, 5]);
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function getPointOnPath(pts, t) {
+  let total = 0;
+  const segs = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const len = Math.hypot(pts[i+1].x - pts[i].x, pts[i+1].y - pts[i].y);
+    segs.push({ p1: pts[i], p2: pts[i+1], len });
+    total += len;
+  }
+  let target = (((t % 1) + 1) % 1) * total;
+  for (const s of segs) {
+    if (target <= s.len) {
+      const r = s.len === 0 ? 0 : target / s.len;
+      return {
+        x: s.p1.x + (s.p2.x - s.p1.x) * r,
+        y: s.p1.y + (s.p2.y - s.p1.y) * r
+      };
+    }
+    target -= s.len;
+  }
+  return pts[pts.length - 1];
+}
+
+function drawPacket(pt, color, label, isSurv = false) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(pt.x, pt.y, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (label) {
+    ctx.shadowBlur = 0;
+    ctx.font = 'bold 9.5px monospace';
+    const w = ctx.measureText(label).width + 10;
+    ctx.fillStyle = 'rgba(7, 13, 25, 0.9)';
+    ctx.fillRect(pt.x - w / 2, pt.y - 21, w, 14);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(pt.x - w / 2, pt.y - 21, w, 14);
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(label, pt.x, pt.y - 11);
+  }
+  ctx.restore();
+
+  if (isSurv) {
+    packetPositions.push({ x: pt.x, y: pt.y, label });
+  }
+}
+
+function render() {
+  ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+  packetPositions = [];
+
+  // Stage Headers
+  const stages = [
+    { x: 24,   label: 'STAGE 1: SENSORS & TELECOM TOWERS' },
+    { x: 365,  label: 'STAGE 2: EDGE GATEWAY' },
+    { x: 675,  label: 'STAGE 3: FAA WAN BACKBONE' },
+    { x: 1020, label: 'STAGE 4: ATC FACILITIES & OCC' }
+  ];
+  ctx.fillStyle = '#64748b';
+  ctx.font = 'bold 11.5px monospace';
+  stages.forEach(s => ctx.fillText(s.label, s.x, 32));
+
+  // Top timing telemetry strip inside canvas
+  ctx.fillStyle = '#0b1324';
+  ctx.fillRect(24, 42, 1411, 26);
+  ctx.strokeStyle = '#1e293b';
+  ctx.strokeRect(24, 42, 1411, 26);
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '11.5px monospace';
+  const modeStr = isSatBackhaul ? 'GEO SATCOM (~550 ms)' : (isFENS ? 'FENS IP (8–22 ms, <5 ms jitter)' : 'LEGACY FTI (15–45 ms)');
+  ctx.fillText(`TIMING BENCHMARKS | RICI FPGA: ~1.5–2.0 ms | GNSS PTPv2: <100 ns (Unsynced NTP drift: ~150 ms) | WAN: ${modeStr} | ED-137 Voice: <=130 ms`, 36, 59);
+
+  // Draw Wires
+  drawWire(paths.surv_atct,  'rgba(56, 189, 248, 0.28)');
+  drawWire(paths.surv_tracon,'rgba(56, 189, 248, 0.28)');
+  drawWire(paths.surv_artcc, 'rgba(56, 189, 248, 0.28)');
+  drawWire(paths.sat_multi,  'rgba(52, 211, 153, 0.28)');
+  drawWire(paths.wx_tracon,  'rgba(129, 140, 248, 0.28)');
+  drawWire(paths.voice_atc,  'rgba(244, 114, 182, 0.28)');
+  drawWire(paths.rmms_occ,   'rgba(251, 191, 36, 0.30)');
+  drawWire(paths.cmd_rev,    'rgba(248, 113, 113, 0.28)', true);
+
+  // Draw Nodes
+  nodes.forEach(drawNode);
+
+  // Dynamic WAN & RICI status overlays
+  const pulse = Math.abs(Math.sin(frame * 0.06));
+  ctx.fillStyle = pulse > 0.5 ? '#c084fc' : '#34d399';
+  ctx.font = 'bold 11px monospace';
+  ctx.fillText(`FPGA CORE: ${pulse > 0.5 ? '1.75ms FRAME' : 'PTPv2 LOCKED'}`, 377, 455);
+
+  ctx.fillStyle = isSatBackhaul ? '#f87171' : (isFENS ? '#c084fc' : '#34d399');
+  ctx.fillText(`ACTIVE: ${isSatBackhaul ? 'GEO SAT (~550ms)' : (isFENS ? 'FENS IP (8-22ms)' : 'FTI TDM/IP (15-45ms)')}`, 687, 460);
+
+  // Speed factor adjusted for WAN/SAT
+  const wanMult = isSatBackhaul ? 0.32 : (isFENS ? 1.35 : 1.0);
+  const baseSpeed = 0.0020 * speedMult * wanMult;
+
+  // Surveillance packets (if not halted by fault)
+  if (faultState !== 'FAULT_ACTIVE') {
+    for (let i = 0; i < 2; i++) {
+      const tA = (frame * baseSpeed + i * 0.5) % 1;
+      drawPacket(getPointOnPath(paths.surv_atct, tA), '#38bdf8', tA < 0.26 ? 'CD-2' : 'CAT 048', true);
+
+      const tT = (frame * baseSpeed + i * 0.5 + 0.18) % 1;
+      drawPacket(getPointOnPath(paths.surv_tracon, tT), '#38bdf8', tT < 0.26 ? 'CD-2' : 'CAT 048', true);
+
+      const tE = (frame * baseSpeed + i * 0.5 + 0.34) % 1;
+      drawPacket(getPointOnPath(paths.surv_artcc, tE), '#38bdf8', tE < 0.26 ? 'CD-2' : 'CAT 048', true);
+    }
+  }
+
+  // Satellite/GPS/ADS-B, Weather, Voice packets
+  const tSat = (frame * baseSpeed + 0.12) % 1;
+  drawPacket(getPointOnPath(paths.sat_multi, tSat), '#34d399', tSat < 0.26 ? '1PPS/ADS-B' : 'CAT 021');
+
+  const tWx = (frame * baseSpeed * 0.85 + 0.4) % 1;
+  drawPacket(getPointOnPath(paths.wx_tracon, tWx), '#818cf8', tWx < 0.26 ? 'TDWR/LLWAS' : 'WX IP');
+
+  const tVo = (frame * baseSpeed * 1.25 + 0.25) % 1;
+  drawPacket(getPointOnPath(paths.voice_atc, tVo), '#f472b6', tVo < 0.26 ? 'RTR/RCAG' : 'ED-137 RTP');
+
+  // RMMS & Fault State Machine
+  if (faultState === 'NORMAL') {
+    const tR = (frame * baseSpeed * 0.9) % 1;
+    drawPacket(getPointOnPath(paths.rmms_occ, tR), '#fbbf24', tR < 0.26 ? 'SAI/790' : 'CMHP OK');
+  } else if (faultState === 'FAULT_ACTIVE') {
+    faultTimer += 0.008 * speedMult;
+    const tAlarm = Math.min(faultTimer, 1);
+    drawPacket(getPointOnPath(paths.rmms_occ, tAlarm), '#ef4444', tAlarm < 0.26 ? 'VSWR ALM!' : 'CMHP CRIT!');
+    if (faultTimer >= 1.05) {
+      faultState = 'RECOVERING';
+      faultTimer = 0;
+      addLog('Service Center OCC RMLS received CMHP CRIT alarm. Dispatching remote SW TO CH B command...', 'warn');
+    }
+  } else if (faultState === 'RECOVERING') {
+    faultTimer += 0.008 * speedMult;
+    const tCmd = Math.min(faultTimer, 1);
+    drawPacket(getPointOnPath(paths.cmd_rev, tCmd), '#f87171', 'SW TO CH B');
+    if (faultTimer >= 1.05) {
+      faultState = 'NORMAL';
+      faultTimer = 0;
+      activeChannel = activeChannel === 'CH A' ? 'CH B' : 'CH A';
+      addLog(`Failover complete: Radar processor switched to ${activeChannel}. ASTERIX CAT 048 stream restored.`, 'ok');
+    }
+  }
+
+  if (playing) frame++;
+  requestAnimationFrame(render);
+}
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = LOGICAL_W / rect.width;
+  const scaleY = LOGICAL_H / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+
+  // Check if a surveillance packet was clicked
+  for (const pkt of packetPositions) {
+    if (Math.hypot(mx - pkt.x, my - pkt.y) <= 18) {
+      openPacketModal();
+      return;
+    }
+  }
+
+  // Check if a node box was clicked
+  for (const n of nodes) {
+    if (mx >= n.x && mx <= n.x + n.w && my >= n.y && my <= n.y + n.h) {
+      selectNode(n);
+      addLog(`Inspected subsystem: ${n.title} (${n.specs.sub})`, 'info');
+      return;
+    }
+  }
+});
+
+// Packet Inspector Modal Logic
+const pktModal = document.getElementById('pktModal');
+document.getElementById('inspectPktBtn').onclick = openPacketModal;
+document.getElementById('closeModalBtn').onclick = () => pktModal.classList.remove('open');
+pktModal.onclick = (e) => { if (e.target === pktModal) pktModal.classList.remove('open'); };
+
+function toBin(val, bits) {
+  return (val >>> 0).toString(2).padStart(bits, '0');
+}
+
+function renderPacketSample() {
+  const rngNm = +(12 + Math.random() * 140).toFixed(2);
+  const rngTicks = Math.round(rngNm * 16); // 1/16 NM LSB
+  const azDeg = +(Math.random() * 359.9).toFixed(1);
+  const azAcp = Math.round((azDeg / 360) * 4096);
+  const squawkOctal = [1,2,3,4,5,6,7].sort(() => 0.5 - Math.random()).slice(0,4).join('');
+  const squawkInt = parseInt(squawkOctal, 8);
+  const fl = Math.round((40 + Math.random() * 340) / 5) * 5;
+  const modeCUnits = Math.round((fl * 100 + 1000) / 25);
+
+  const pairs = [
+    {
+      cdName: 'Word 1: Sync Header & Msg Type',
+      cdBits: `1 0101 0000001 1 (13-bit Serial + Parity)`,
+      cdVal: 'CD-2 Target Report | Site ID: 0x1A',
+      astName: 'I048/010: Data Source Identifier (SAC/SIC)',
+      astBits: '0x30 0x00 0x1F 0xFD | SAC: 0x1A | SIC: 0x04',
+      astVal: 'CAT 048 | FSPEC: 0xFD | Radar SAC=26, SIC=4'
+    },
+    {
+      cdName: 'Word 2: Slant Range (1/16 NM LSB)',
+      cdBits: `${toBin(rngTicks, 12)} 1 (12-bit Range + Odd Parity)`,
+      cdVal: `${rngTicks} ticks = ${rngNm.toFixed(2)} NM`,
+      astName: 'I048/040: Measured Position (RHO)',
+      astBits: `0x${Math.round(rngNm * 256).toString(16).padStart(4,'0').toUpperCase()} (1/256 NM LSB)`,
+      astVal: `RHO = ${rngNm.toFixed(2)} NM (High-Res 16-bit Scaled)`
+    },
+    {
+      cdName: 'Word 3: Azimuth (4096 ACP)',
+      cdBits: `${toBin(azAcp, 12)} 0 (12-bit ACP + Parity)`,
+      cdVal: `${azAcp} ACP = ${azDeg.toFixed(1)}° Magnetic/True`,
+      astName: 'I048/040: Measured Position (THETA)',
+      astBits: `0x${Math.round((azDeg / 360) * 65536).toString(16).padStart(4,'0').toUpperCase()} (360°/65536 LSB)`,
+      astVal: `THETA = ${azDeg.toFixed(1)}° (16-bit Angular Word)`
+    },
+    {
+      cdName: 'Word 4: Mode 3/A Beacon Code',
+      cdBits: `${toBin(squawkInt, 12)} 1 (4x3-bit Octal + Parity)`,
+      cdVal: `Squawk ${squawkOctal} (Validated)`,
+      astName: 'I048/070: Mode-3/A Code in Octal',
+      astBits: `0x${squawkInt.toString(16).padStart(4,'0').toUpperCase()} (V=0, G=0, L=0)`,
+      astVal: `Octal ${squawkOctal} | Garble=0, Validated=1`
+    },
+    {
+      cdName: 'Word 5: Mode C Altitude (Gray Code)',
+      cdBits: `${toBin(modeCUnits, 12)} 0 (100-ft Gray + Parity)`,
+      cdVal: `FL${String(fl).padStart(3,'0')} (${fl * 100} ft MSL)`,
+      astName: 'I048/090: Flight Level in Binary',
+      astBits: `0x${(fl * 4).toString(16).padStart(4,'0').toUpperCase()} (1/4 FL = 25 ft LSB)`,
+      astVal: `FL${String(fl).padStart(3,'0')} (${fl * 100} ft, Validated)`
+    }
+  ];
+
+  const cdContainer = document.getElementById('cd2Fields');
+  const astContainer = document.getElementById('astFields');
+  cdContainer.innerHTML = '';
+  astContainer.innerHTML = '';
+
+  pairs.forEach((p, idx) => {
+    const cDiv = document.createElement('div');
+    cDiv.className = 'field-row';
+    cDiv.innerHTML = `<div class="field-top"><span>${p.cdName}</span><span>Word #${idx+1}</span></div>
+                      <div class="field-bits">${p.cdBits}</div>
+                      <div class="field-val">${p.cdVal}</div>`;
+
+    const aDiv = document.createElement('div');
+    aDiv.className = 'field-row';
+    aDiv.innerHTML = `<div class="field-top"><span>${p.astName}</span><span>ASTERIX</span></div>
+                      <div class="field-bits">${p.astBits}</div>
+                      <div class="field-val">${p.astVal}</div>`;
+
+    const highlight = () => {
+      document.querySelectorAll('.field-row').forEach(el => el.classList.remove('active'));
+      cDiv.classList.add('active');
+      aDiv.classList.add('active');
+    };
+    cDiv.onclick = highlight;
+    aDiv.onclick = highlight;
+
+    cdContainer.appendChild(cDiv);
+    astContainer.appendChild(aDiv);
+  });
+}
+
+function openPacketModal() {
+  renderPacketSample();
+  pktModal.classList.add('open');
+}
+document.getElementById('newSampleBtn').onclick = renderPacketSample;
+
+render();
+</script>
+</body>
+</html>
